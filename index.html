@@ -465,52 +465,61 @@ if (window._fbSave) window._fbSave(S);
 };
 render();
 })();
-import { initializeApp } from "gstatic.com";
-import { getFirestore, doc, setDoc, onSnapshot } from "gstatic.com";
-const firebaseConfig = {
-apiKey: "AIzaSyCg-dAPq1IzDYjTFrdQQXydSsAwuedL9G8",
-authDomain: "firebaseapp.com",
-projectId: "tpv-universo-sazon",
-storageBucket: "tpv-universo-sazon.firebasestorage.app",
-messagingSenderId: "848977549134",
-appId: "1:848977549134:web:09dd0354913c8654c3701f"
-};
-const app = initializeApp(firebaseConfig);
-const db = getFirestore(app);
-const refDoc = doc(db, "tpv_datos", "principal");
-let ignorarEco = false;
-window._fbSave = async (estado) => {
-try {
-ignorarEco = true;
-await setDoc(refDoc, { json: JSON.stringify(estado), act: Date.now() });
-} catch (e) {
-console.error('Error Firebase:', e);
-} finally {
-setTimeout(() => { ignorarEco = false; }, 600);
-}
-};
-onSnapshot(refDoc, (snap) => {
-if (ignorarEco) return;
-if (snap.exists() && snap.data().json) {
-try {
-const remoto = JSON.parse(snap.data().json);
-if (remoto && remoto.prods) {
-S = remoto;
-S.usuarios = S.usuarios || [{id:'u1',nombre:'Monica (Dueña)',rol:'admin',pin:'1234'}];
-S.abonos = S.abonos || [];
-localStorage.setItem(KEY, JSON.stringify(S));
-if (cur) {
-cur = S.usuarios.find(u => u.id === cur.id) || null;
-render();
-}
-}
-} catch (e) {}
-} else {
-window._fbSave(S);
-}
-});
-if ('serviceWorker' in navigator) {
-window.addEventListener('load', () => navigator.serviceWorker.register('./service-worker.js'));
-}
-</body></html>	
-	
+</script>
+
+<script type="module">
+  const gHost = "https://gstatic.com";
+  const { initializeApp } = await import(gHost + "firebase-app.js");
+  const { getFirestore, doc, setDoc, onSnapshot } = await import(gHost + "firebase-firestore.js");
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyCg-dAPq1IzDYjTFrdQQXydSsAwuedL9G8",
+    authDomain: "tpv-universo-sazon." + "firebaseapp.com",
+    projectId: "tpv-universo-sazon",
+    storageBucket: "tpv-universo-sazon.firebasestorage.app",
+    messagingSenderId: "848977549134",
+    appId: "1:848977549134:web:09dd0354913c8654c3701f"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+  const refDoc = doc(db, "tpv_datos", "principal");
+  let ignorarEco = false;
+
+  window._fbSave = async (estado) => {
+    try {
+      ignorarEco = true;
+      await setDoc(refDoc, { json: JSON.stringify(estado), act: Date.now() });
+    } catch (e) {
+      console.error('Error Firebase:', e);
+    } finally {
+      setTimeout(() => { ignorarEco = false; }, 600);
+    }
+  };
+
+  onSnapshot(refDoc, (snap) => {
+    if (ignorarEco) return;
+    if (snap.exists() && snap.data().json) {
+      try {
+        const remoto = JSON.parse(snap.data().json);
+        if (remoto && remoto.prods) {
+          S = remoto;
+          S.usuarios = S.usuarios || [{id:'u1',nombre:'Monica (Dueña)',rol:'admin',pin:'1234'}];
+          S.abonos = S.abonos || [];
+          localStorage.setItem(KEY, JSON.stringify(S));
+          if (cur) {
+            cur = S.usuarios.find(u => u.id === cur.id) || null;
+            render();
+          }
+        }
+      } catch (e) {}
+    } else {
+      window._fbSave(S);
+    }
+  });
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => navigator.serviceWorker.register('./service-worker.js'));
+  }
+</script>
+</body></html>
