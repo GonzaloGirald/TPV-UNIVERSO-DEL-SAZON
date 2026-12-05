@@ -459,6 +459,103 @@ S.ventas.forEach(v => v.items.forEach(i => { prodMap[i.nombre] = (prodMap[i.nomb
 const top5 = Object.entries(prodMap).sort((a, b) => b[1] - a[1]).slice(0, 5);
 new Chart($('#ch-top'), { type: 'bar', data: { labels: top5.map(x => x[0].slice(0, 14)), datasets: [{ label: 'Ventas', data: top5.map(x => x[1]), backgroundColor: '#0E3B16', borderRadius: 4, barPercentage: 0.6 }] }, options: { ...baseOpt, plugins: { legend: { display: false } }, scales: { x: { ticks: { color: colTxt, font: { size: 10 } } }, y: { ticks: { color: colTxt, callback: fmtM } } } } });
 };
+    // 8B. Lote / Código de Barras y Fecha de Vencimiento en Productos, Inventario y Escáner POS
+  const _origProdFormVenc = window.prodForm;
+  window.prodForm = (id) => {
+    _origProdFormVenc(id);
+    const p = id ? P(id) : { lote: '', vence: '' };
+    const fg = document.querySelector('#modal .fg');
+    if (fg && !document.getElementById('plote')) {
+      const divLote = document.createElement('label');
+      divLote.innerHTML = `Cód. Barras / Lote<input id="plote" value="${esc(p.lote || '')}" placeholder="Escanear o escribir lote">`;
+      const divVenc = document.createElement('label');
+      divVenc.innerHTML = `Fecha Vencimiento<input id="pvenc" type="date" value="${esc(p.vence || '')}">`;
+      fg.append(divLote, divVenc);
+    }
+  };
+
+  const _origProdSaveVenc = window.prodSave;
+  window.prodSave = (id) => {
+    const loteVal = val('plote');
+    const venceVal = val('pvenc');
+    _origProdSaveVenc(id);
+    const p = id ? P(id) : S.prods[S.prods.length - 1];
+    if (p) {
+      p.lote = loteVal;
+      p.vence = venceVal;
+      save();
+    }
+  };
+
+  // Mostrar alerta de vencimiento en las tarjetas de Productos
+  const _origPgrid = window.pgrid;
+  window.pgrid = () => {
+    _origPgrid();
+    const hoyMs = new Date(hoy()).getTime();
+    document.querySelectorAll('#pg .pc').forEach(card => {
+      const id = card.getAttribute('onclick')?.match(/'([^']+)'/)?.[1];
+      const p = P(id);
+      if (p && (p.lote || p.vence)) {
+        let alerta = '';
+        if (p.vence) {
+          const dias = Math.ceil((new Date(p.vence).getTime() - hoyMs) / 86400000);
+          const color = dias <= 0 ? 'var(--bad)' : dias <= 30 ? '#b45309' : 'var(--mut)';
+          const txtV = dias <= 0 ? `VENCIDO (${p.vence})` : dias <= 30 ? `Vence en ${dias}d (${p.vence})` : `Vence: ${p.vence}`;
+          alerta += `<span style="color:${color};font-weight:700">${txtV}</span>`;
+        }
+        const info = document.createElement('div');
+        info.className = 'm';
+        info.innerHTML = `<span>${p.lote ? 'Lote/Bar: ' + esc(p.lote) : ''}</span>${alerta}`;
+        card.appendChild(info);
+      }
+    });
+  };
+
+  // Permitir buscar y escanear también por Código de Barras / Lote en Vender
+  const _origScan = window.scan;
+  window.scan = () => {
+    const t = q.trim().toLowerCase();
+    const porLote = S.prods.find(p => !p.off && p.lote && p.lote.toLowerCase() === t);
+    if (porLote) {
+      add(porLote.id);
+      q = '';
+      $('#q').value = '';
+      grid();
+      return;
+    }
+    _origScan();
+  };
+
+  // Agregar columna de Lote y Vencimiento en la tabla de Existencias (Inventario)
+  const _origInv = V.inv;
+  V.inv = () => {
+    _origInv();
+    if (it_ === 'st') {
+      const tb = document.querySelector('#main .tw table');
+      if (!tb) return;
+      const hoyMs = new Date(hoy()).getTime();
+      const A = S.prods.filter(p => !p.off);
+      tb.querySelectorAll('tr').forEach((tr, idx) => {
+        if (idx === 0) {
+          const th = document.createElement('th');
+          th.textContent = 'Lote / Vencimiento';
+          tr.insertBefore(th, tr.lastElementChild);
+        } else {
+          const p = A[idx - 1];
+          const td = document.createElement('td');
+          if (p) {
+            const dias = p.vence ? Math.ceil((new Date(p.vence).getTime() - hoyMs) / 86400000) : null;
+            const badge = p.vence
+              ? `<span class="pill ${dias <= 30 ? 'bad' : 'ok'}">${dias <= 0 ? 'Vencido: ' : ''}${p.vence}</span>`
+              : '';
+            td.innerHTML = `${p.lote ? `<small>${esc(p.lote)}</small><br>` : ''}${badge || '—'}`;
+          }
+          tr.insertBefore(td, tr.lastElementChild);
+        }
+      });
+    }
+  };
+
 // 9. Sincronizar con Firebase automáticamente cada vez que el sistema guarde en localStorage
 const _origSetItem = localStorage.setItem.bind(localStorage);
 localStorage.setItem = function(k, v) {
