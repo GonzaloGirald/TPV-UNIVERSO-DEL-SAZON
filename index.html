@@ -470,7 +470,7 @@ render();
 </script>
 
 <script type="module">
-  const gHost = "https://gstatic.com";
+  const gHost = "https://www.gstatic.com/firebasejs/10.12.2/";
   const { initializeApp } = await import(gHost + "firebase-app.js");
   const { getFirestore, doc, setDoc, onSnapshot } = await import(gHost + "firebase-firestore.js");
 
@@ -509,11 +509,9 @@ render();
           S.usuarios = S.usuarios || [{id:'u1',nombre:'Monica (Dueña)',rol:'admin',pin:'1234'}];
           S.abonos = S.abonos || [];
           localStorage.setItem(KEY, JSON.stringify(S));
-          if (cur) {
-            cur = S.usuarios.find(u => u.id === cur.id) || null;
-            render();
-          }
-        }
+                 if (cur) cur = S.usuarios.find(u => u.id === cur.id) || null;
+       render();
+       }
       } catch (e) {}
     } else {
       window._fbSave(S);
