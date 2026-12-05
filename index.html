@@ -459,12 +459,14 @@ S.ventas.forEach(v => v.items.forEach(i => { prodMap[i.nombre] = (prodMap[i.nomb
 const top5 = Object.entries(prodMap).sort((a, b) => b[1] - a[1]).slice(0, 5);
 new Chart($('#ch-top'), { type: 'bar', data: { labels: top5.map(x => x[0].slice(0, 14)), datasets: [{ label: 'Ventas', data: top5.map(x => x[1]), backgroundColor: '#0E3B16', borderRadius: 4, barPercentage: 0.6 }] }, options: { ...baseOpt, plugins: { legend: { display: false } }, scales: { x: { ticks: { color: colTxt, font: { size: 10 } } }, y: { ticks: { color: colTxt, callback: fmtM } } } } });
 };
-// 9. Conectar save() con Firebase en tiempo real
-const _origSave = save;
-window.save = () => {
-_origSave();
-if (window._fbSave) window._fbSave(S);
-};
+// 9. Sincronizar con Firebase automáticamente cada vez que el sistema guarde en localStorage
+const _origSetItem = localStorage.setItem.bind(localStorage);
+localStorage.setItem = function(k, v) {
+  _origSetItem(k, v);
+  if (k === KEY && window._fbSave && !window._leyendoNube) {
+    window._fbSave(S);
+  }
+};  
 render();
 })();
 </script>
