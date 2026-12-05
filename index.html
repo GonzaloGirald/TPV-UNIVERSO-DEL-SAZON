@@ -510,8 +510,10 @@ render();
           S = remoto;
           S.usuarios = S.usuarios || [{id:'u1',nombre:'Monica (Dueña)',rol:'admin',pin:'1234'}];
           S.abonos = S.abonos || [];
+          window._leyendoNube = true;
           localStorage.setItem(KEY, JSON.stringify(S));
-                 if (cur) cur = S.usuarios.find(u => u.id === cur.id) || null;
+          window._leyendoNube = false;
+        if (cur) cur = S.usuarios.find(u => u.id === cur.id) || null;
        render();
        }
       } catch (e) {}
