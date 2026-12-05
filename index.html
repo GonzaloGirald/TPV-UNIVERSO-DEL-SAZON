@@ -4,7 +4,7 @@
 <title>TPV · Universo del Sazón</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#17871F">
-<script src="https://jsdelivr.net"></script>
+
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#F0F7EC;--card:#fff;--ink:#16301A;--mut:#5F7A60;--line:#D5E6CF;--brand:#17871F;--brand2:#0E3B16;--on:#fff;--acc:#8EE22E;--accink:#0E3B16;--gold:#E8A317;--bad:#C0392B;--ok:#17871F;--soft:#E4F4DC;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -248,6 +248,7 @@ const exportHTML=()=>`<div class="card" style="margin-top:16px"><h3>Exportar arc
 function empSave(){['nombre','prop','nit','tel','dir','email'].forEach(k=>S.emp[k]=val('e_'+k));S.emp.iva=num('e_iva');save();toast('Guardado');render()}
 function restore(){try{const d=JSON.parse($('#bk').value);if(!d.prods)throw 0;S=d;S.usuarios=S.usuarios||[{id:'u1',nombre:'Administrador',rol:'admin',pin:'1234'}];cur=S.usuarios.find(u=>u.id===cur.id)||null;save();render();toast('Datos restaurados')}catch(e){toast('El texto del respaldo no es válido')}}
 render();
+</script>	
 <script>
 // --- EXTENSION TIENDA Y DISTRIBUIDORA (DETAL/MAYORISTA, CARTERA, GRAFICOS, DESCARGAS Y LOGO) ---
 (function(){
