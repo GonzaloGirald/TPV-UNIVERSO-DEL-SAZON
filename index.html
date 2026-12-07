@@ -324,7 +324,7 @@ function entSave() {
   toast(`Compra registrada (${entItems.length} artículo${entItems.length > 1 ? 's' : ''})`);
   render();
 }
-  
+
 function ajuste(){modal(`<h2>Ajuste de inventario</h2><label>Producto<select id="ap" onchange="$('#ar').value=P(this.value).stock">${S.prods.map(p=>`<option value="${p.id}">${esc(p.nombre)}</option>`).join('')}</select></label><label>Existencia real contada<input id="ar" type="number" value="${S.prods[0]?.stock||0}"></label><label>Motivo<input id="am" placeholder="Conteo físico, merma, vencimiento…"></label><div class="row end"><button class="btn ghost" onclick="closeM()">Cancelar</button><button class="btn pri" onclick="ajSave()">Aplicar ajuste</button></div>`)}
 function ajSave(){const p=P($('#ap').value);if(!p)return;const d=num('ar')-p.stock;if(!d)return closeM();kx(p,'Ajuste',d,'Ajuste: '+(val('am')||'conteo físico'));save();closeM();V.inv()}
 /* ---------- PROVEEDORES ---------- */
