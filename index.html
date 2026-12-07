@@ -174,18 +174,157 @@ $('#main').innerHTML=`<div class="head"><h2>Inventario</h2><div class="row"><but
 <div class="kpis"><div class="kpi hl"><small>Valor del inventario (costo)</small><b>${money(val_)}</b></div><div class="kpi"><small>Productos activos</small><b>${A.length}</b></div><div class="kpi"><small>Con stock bajo</small><b class="${low?'low':''}">${low}</b></div></div>
 <div class="row" style="justify-content:space-between;margin-bottom:12px"><div class="tabs" style="margin:0">${[['st','Existencias'],['kx','Kardex'],['ht','Costos y precios']].map(([k,l])=>`<button class="${it_===k?'on':''}" onclick="it_='${k}';V.inv()">${l}</button>`).join('')}</div>${it_==='st'?'':pf}</div>
 <div class="tw"><table>${body}</table></div>`};
-function entrada(pid='',vid=''){if(!S.prods.length)return toast('Primero crea un producto');
-modal(`<h2>Entrada de compra</h2><div class="fg"><label class="f">Producto<select id="ep" onchange="epChg()">${S.prods.map(p=>`<option value="${p.id}" ${p.id===pid?'selected':''}>${esc(p.nombre)}</option>`).join('')}</select></label>
-<label>Proveedor<select id="ev"><option value="">—</option>${S.provs.map(v=>`<option value="${v.id}" ${v.id===vid?'selected':''}>${esc(v.nombre)}</option>`).join('')}</select></label><label>Factura / nota<input id="ef"></label>
-<label>Cantidad<input id="ec" type="number" min="1" value="1"></label><label>Costo unitario<input id="eco" type="number" oninput="epChg(1)"></label>
-<label>Margen deseado<select id="em" onchange="epChg(2)"><option value="">Mantener precio</option>${[15,20,25,30,40,50].map(m=>`<option>${m}</option>`).join('')}</select></label><label>Precio de venta<input id="epr" type="number"></label></div><div class="hint" id="eh"></div>
-<div class="row end"><button class="btn ghost" onclick="closeM()">Cancelar</button><button class="btn pri" onclick="entSave()">Registrar entrada</button></div>`);epChg()}
-function epChg(w){const p=P($('#ep').value);if(!w){$('#eco').value=p.costo;$('#epr').value=p.precio;$('#ev').value=$('#ev').value||p.prov||''}
-if(w===2&&val('em'))$('#epr').value=Math.ceil(num('eco')/(1-val('em')/100)/50)*50;
-const c=num('eco');$('#eh').textContent=c!==p.costo?`El costo cambia de ${money(p.costo)} a ${money(c)} (${p.costo?Math.round((c/p.costo-1)*100):0}%). Se guardará en el historial.`:''}
-function entSave(){const p=P($('#ep').value),n=num('ec'),c=num('eco'),pr=num('epr'),v=S.provs.find(x=>x.id===$('#ev').value);if(n<=0)return toast('Cantidad inválida');const ref='Compra'+(val('ef')?' '+val('ef'):'')+(v?' · '+v.nombre:'');
-if(c!==p.costo)hs(p,'Costo',p.costo,c,ref);if(pr&&pr!==p.precio)hs(p,'Precio',p.precio,pr,ref);p.costo=c;if(pr)p.precio=pr;if(v)p.prov=v.id;kx(p,'Entrada',n,ref);
-S.compras.push({fecha:now(),prov:v?v.id:'',pid:p.id,cant:n,costo:c,ref:val('ef')});save();closeM();toast('Entrada registrada');render()}
+let entItems = [];
+
+function entrada(pid = '', vid = '') {
+  if (!S.prods.length) return toast('Primero crea un producto');
+  entItems = [];
+  if (pid && !vid) vid = (P(pid) || {}).prov || '';
+
+  modal(`<h2>Entrada de compra</h2>
+    <div class="fg">
+      <label>Proveedor
+        <select id="ev" onchange="evChg()">
+          <option value="">Todos / Sin proveedor</option>
+          ${S.provs.map(v => `<option value="${v.id}" ${v.id === vid ? 'selected' : ''}>${esc(v.nombre)}</option>`).join('')}
+        </select>
+      </label>
+      <label>Factura / nota<input id="ef" placeholder="Nº de factura o remisión"></label>
+    </div>
+
+    <div style="background:var(--soft);padding:12px;border-radius:12px;margin-top:10px">
+      <div class="fg">
+        <label class="f" style="display:flex;justify-content:space-between;align-items:center">
+          <span>Producto</span>
+          <small style="cursor:pointer;color:var(--brand);font-weight:700" onclick="evChg(true)">Ver todos los productos</small>
+        </label>
+        <div class="f" style="margin-top:-6px"><select id="ep" onchange="epChg()"></select></div>
+        <label>Cantidad<input id="ec" type="number" min="1" value="1"></label>
+        <label>Costo unitario<input id="eco" type="number" oninput="epChg(1)"></label>
+        <label>Margen deseado
+          <select id="em" onchange="epChg(2)">
+            <option value="">Mantener precio</option>
+            ${[15, 20, 25, 30, 40, 50].map(m => `<option>${m}</option>`).join('')}
+          </select>
+        </label>
+        <label>Precio de venta<input id="epr" type="number"></label>
+      </div>
+      <div class="row" style="justify-content:space-between;margin-top:8px">
+        <div class="hint" id="eh" style="flex:1"></div>
+        <button class="btn acc sm" onclick="entAdd()">+ Agregar a la compra</button>
+      </div>
+    </div>
+
+    <div id="el" style="margin-top:10px"></div>
+
+    <div class="row end">
+      <button class="btn ghost" onclick="closeM()">Cancelar</button>
+      <button class="btn pri" onclick="entSave()">Registrar entrada</button>
+    </div>`, 'wide');
+
+  evChg(false, pid);
+}
+
+function evChg(verTodos = false, prePid = '') {
+  const vid = $('#ev').value;
+  let lista = S.prods.filter(p => !p.off);
+  
+  if (vid && !verTodos) {
+    const exclusivos = lista.filter(p => p.prov === vid);
+    if (exclusivos.length > 0) {
+      lista = exclusivos;
+    } else {
+      toast('Este proveedor aún no tiene productos asignados; mostrando todos');
+    }
+  }
+
+  $('#ep').innerHTML = lista.map(p => `<option value="${p.id}" ${p.id === prePid ? 'selected' : ''}>${esc(p.nombre)} (Stock: ${p.stock})</option>`).join('');
+  epChg();
+}
+
+function epChg(w) {
+  const p = P($('#ep').value);
+  if (!p) return;
+  if (!w) {
+    $('#eco').value = p.costo;
+    $('#epr').value = p.precio;
+    $('#em').value = '';
+  }
+  if (w === 2 && val('em')) {
+    $('#epr').value = Math.ceil(num('eco') / (1 - val('em') / 100) / 50) * 50;
+  }
+  const c = num('eco');
+  $('#eh').textContent = c !== p.costo
+    ? `Costo cambia de ${money(p.costo)} a ${money(c)} (${p.costo ? Math.round((c / p.costo - 1) * 100) : 0}%).`
+    : '';
+}
+
+function entAdd() {
+  const p = P($('#ep').value);
+  const cant = num('ec');
+  const costo = num('eco');
+  const precio = num('epr');
+  if (!p || cant <= 0) return toast('Selecciona un producto y cantidad válida');
+
+  const existente = entItems.find(x => x.id === p.id);
+  if (existente) {
+    existente.cant += cant;
+    existente.costo = costo;
+    existente.precio = precio;
+  } else {
+    entItems.push({ id: p.id, nombre: p.nombre, cant, costo, precio });
+  }
+  $('#ec').value = 1;
+  entDraw();
+}
+
+function entDraw() {
+  const totalCompra = entItems.reduce((a, i) => a + i.cant * i.costo, 0);
+  $('#el').innerHTML = entItems.length
+    ? `<div class="tw"><table>
+        <tr><th>Producto</th><th class="n">Cant.</th><th class="n">Costo U.</th><th class="n">P. Venta</th><th class="n">Subtotal</th><th></th></tr>
+        ${entItems.map((i, k) => `<tr>
+          <td>${esc(i.nombre)}</td>
+          <td class="n">${i.cant}</td>
+          <td class="n">${money(i.costo)}</td>
+          <td class="n">${money(i.precio)}</td>
+          <td class="n"><b>${money(i.cant * i.costo)}</b></td>
+          <td><button class="btn sm" onclick="entItems.splice(${k},1);entDraw()">✕</button></td>
+        </tr>`).join('')}
+      </table></div>
+      <div style="text-align:right;margin-top:8px;font-size:16px">Total Factura: <b>${money(totalCompra)}</b></div>`
+    : '<p class="hint" style="text-align:center">Agrega los artículos de la factura usando el botón "+ Agregar a la compra"</p>';
+}
+
+function entSave() {
+  // Si el usuario llenó un producto arriba pero olvidó darle "+ Agregar", lo incluimos automáticamente
+  if (!entItems.length && $('#ep').value && num('ec') > 0) {
+    entAdd();
+  }
+  if (!entItems.length) return toast('Agrega al menos un producto a la compra');
+
+  const v = S.provs.find(x => x.id === $('#ev').value);
+  const factura = val('ef');
+  const ref = 'Compra' + (factura ? ' ' + factura : '') + (v ? ' · ' + v.nombre : '');
+
+  entItems.forEach(item => {
+    const p = P(item.id);
+    if (!p) return;
+    if (item.costo !== p.costo) hs(p, 'Costo', p.costo, item.costo, ref);
+    if (item.precio && item.precio !== p.precio) hs(p, 'Precio', p.precio, item.precio, ref);
+    p.costo = item.costo;
+    if (item.precio) p.precio = item.precio;
+    if (v) p.prov = v.id; // Asocia automáticamente el producto a este proveedor
+    kx(p, 'Entrada', item.cant, ref);
+    S.compras.push({ fecha: now(), prov: v ? v.id : '', pid: p.id, cant: item.cant, costo: item.costo, ref: factura });
+  });
+
+  save();
+  closeM();
+  toast(`Compra registrada (${entItems.length} artículo${entItems.length > 1 ? 's' : ''})`);
+  render();
+}
+  
 function ajuste(){modal(`<h2>Ajuste de inventario</h2><label>Producto<select id="ap" onchange="$('#ar').value=P(this.value).stock">${S.prods.map(p=>`<option value="${p.id}">${esc(p.nombre)}</option>`).join('')}</select></label><label>Existencia real contada<input id="ar" type="number" value="${S.prods[0]?.stock||0}"></label><label>Motivo<input id="am" placeholder="Conteo físico, merma, vencimiento…"></label><div class="row end"><button class="btn ghost" onclick="closeM()">Cancelar</button><button class="btn pri" onclick="ajSave()">Aplicar ajuste</button></div>`)}
 function ajSave(){const p=P($('#ap').value);if(!p)return;const d=num('ar')-p.stock;if(!d)return closeM();kx(p,'Ajuste',d,'Ajuste: '+(val('am')||'conteo físico'));save();closeM();V.inv()}
 /* ---------- PROVEEDORES ---------- */
